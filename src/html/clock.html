@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dark Mode Clock</title>
+<style>
+  :root {
+    --bg-0: #07080d;
+    --bg-1: #0d1018;
+    --accent: #7df9ff;
+    --accent-soft: rgba(125, 249, 255, 0.55);
+    --accent-glow: rgba(125, 249, 255, 0.18);
+    --text: #e6f1ff;
+    --muted: #6a7890;
+    --tick: rgba(230, 241, 255, 0.18);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "SF Mono",
+                 ui-monospace, Menlo, Monaco, Consolas, monospace;
+    color: var(--text);
+    background: radial-gradient(ellipse at top, var(--bg-1), var(--bg-0) 70%);
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2.5rem;
+    padding: 2rem;
+    position: relative;
+  }
+
+  /* Subtle animated grid backdrop */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(125, 249, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(125, 249, 255, 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .stage {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.25rem;
+  }
+
+  /* Analog clock */
+  .analog {
+    --size: clamp(220px, 38vmin, 360px);
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    position: relative;
+    background:
+      radial-gradient(circle at 30% 25%, rgba(125, 249, 255, 0.08), transparent 60%),
+      radial-gradient(circle at center, #11151f 0%, #07090f 70%);
+    box-shadow:
+      inset 0 0 0 1px rgba(125, 249, 255, 0.12),
+      inset 0 0 40px rgba(0, 0, 0, 0.6),
+      0 0 60px var(--accent-glow);
+  }
+
+  .analog::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(125, 249, 255, 0.08);
+    pointer-events: none;
+  }
+
+  .tick {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2px;
+    height: 8px;
+    background: var(--tick);
+    transform-origin: 50% calc(var(--size) / 2);
+    border-radius: 1px;
+  }
+
+  .tick.major {
+    height: 14px;
+    width: 2px;
+    background: var(--accent-soft);
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  .hand {
+    position: absolute;
+    bottom: 50%;
+    left: 50%;
+    transform-origin: bottom center;
+    border-radius: 4px;
+    transform: translateX(-50%) rotate(0deg);
+    transition: transform 0.08s cubic-bezier(0.4, 2.2, 0.6, 1);
+  }
+
+  .hand.hour {
+    width: 5px;
+    height: 26%;
+    background: linear-gradient(to top, #2a3142, #e6f1ff);
+  }
+
+  .hand.minute {
+    width: 3px;
+    height: 36%;
+    background: linear-gradient(to top, #2a3142, #e6f1ff);
+  }
+
+  .hand.second {
+    width: 2px;
+    height: 40%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent), 0 0 20px var(--accent-glow);
+    transition: transform 0.15s cubic-bezier(0.4, 2.4, 0.5, 1);
+  }
+
+  .pivot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 14px var(--accent), 0 0 28px var(--accent-glow);
+  }
+
+  /* Digital display */
+  .digital {
+    text-align: center;
+    line-height: 1;
+  }
+
+  .time {
+    font-size: clamp(3rem, 9vmin, 6rem);
+    font-weight: 200;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    text-shadow: 0 0 30px var(--accent-glow);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.05em;
+  }
+
+  .time .colon {
+    color: var(--accent);
+    animation: blink 1s steps(2, start) infinite;
+  }
+
+  .time .meridiem {
+    font-size: 0.32em;
+    margin-left: 0.6em;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    align-self: center;
+    text-transform: uppercase;
+  }
+
+  .date {
+    margin-top: 1rem;
+    color: var(--muted);
+    font-size: clamp(0.85rem, 1.6vmin, 1.05rem);
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+  }
+
+  .toggle {
+    position: fixed;
+    top: 1.25rem;
+    right: 1.25rem;
+    background: rgba(125, 249, 255, 0.06);
+    border: 1px solid rgba(125, 249, 255, 0.2);
+    color: var(--text);
+    padding: 0.5rem 0.9rem;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+    z-index: 10;
+  }
+  .toggle:hover {
+    background: rgba(125, 249, 255, 0.12);
+    border-color: var(--accent-soft);
+  }
+
+  @keyframes blink {
+    50% { opacity: 0.25; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .time .colon { animation: none; }
+    .hand { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <button class="toggle" id="format-toggle" aria-label="Toggle 12/24 hour format">24H</button>
+
+  <div class="stage">
+    <div class="analog" aria-hidden="true">
+      <div class="hand hour" id="hand-hour"></div>
+      <div class="hand minute" id="hand-minute"></div>
+      <div class="hand second" id="hand-second"></div>
+      <div class="pivot"></div>
+    </div>
+
+    <div class="digital">
+      <div class="time" id="time" aria-live="polite">
+        <span id="hh">--</span><span class="colon">:</span><span id="mm">--</span><span class="colon">:</span><span id="ss">--</span><span class="meridiem" id="meridiem"></span>
+      </div>
+      <div class="date" id="date">&nbsp;</div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const analog = document.querySelector('.analog');
+  for (let i = 0; i < 60; i++) {
+    const tick = document.createElement('div');
+    tick.className = 'tick' + (i % 5 === 0 ? ' major' : '');
+    tick.style.transform = `translate(-50%, 0) rotate(${i * 6}deg)`;
+    analog.appendChild(tick);
+  }
+
+  const hh = document.getElementById('hh');
+  const mm = document.getElementById('mm');
+  const ss = document.getElementById('ss');
+  const meridiem = document.getElementById('meridiem');
+  const dateEl = document.getElementById('date');
+  const handHour = document.getElementById('hand-hour');
+  const handMinute = document.getElementById('hand-minute');
+  const handSecond = document.getElementById('hand-second');
+  const toggle = document.getElementById('format-toggle');
+
+  let use24 = true;
+  toggle.addEventListener('click', () => {
+    use24 = !use24;
+    toggle.textContent = use24 ? '24H' : '12H';
+    update();
+  });
+
+  const pad = (n) => String(n).padStart(2, '0');
+
+  function update() {
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes();
+    const s = now.getSeconds();
+    const ms = now.getMilliseconds();
+
+    let displayH = h;
+    let suffix = '';
+    if (!use24) {
+      suffix = h >= 12 ? 'PM' : 'AM';
+      displayH = h % 12;
+      if (displayH === 0) displayH = 12;
+    }
+
+    hh.textContent = pad(displayH);
+    mm.textContent = pad(m);
+    ss.textContent = pad(s);
+    meridiem.textContent = suffix;
+
+    dateEl.textContent = now.toLocaleDateString(undefined, {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+
+    const secondAngle = (s + ms / 1000) * 6;
+    const minuteAngle = (m + s / 60) * 6;
+    const hourAngle = ((h % 12) + m / 60) * 30;
+
+    handSecond.style.transform = `translateX(-50%) rotate(${secondAngle}deg)`;
+    handMinute.style.transform = `translateX(-50%) rotate(${minuteAngle}deg)`;
+    handHour.style.transform = `translateX(-50%) rotate(${hourAngle}deg)`;
+  }
+
+  update();
+  setInterval(update, 100);
+})();
+</script>
+</body>
+</html>
